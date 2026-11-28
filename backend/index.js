@@ -17,7 +17,18 @@ const db = new pg.Client({
   connectionString: process.env.DATABASE_URL,
 });
 
-db.connect();
+await db.connect();
+
+// Ensure schema exists (mirrors setup.sql)
+await db.query(`
+  CREATE TABLE IF NOT EXISTS notes (
+    id SERIAL PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    content TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  )
+`);
 
 
 // Test database connection
