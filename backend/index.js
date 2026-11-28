@@ -1,0 +1,114 @@
+import dotenv from "dotenv";
+import express from "express";
+import cors from "cors";
+import pg from "pg";
+
+dotenv.config();
+
+const app = express();
+const port = process.env.PORT || 3000;
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// PostgreSQL Pool Connection
+const db = new pg.Client({
+  connectionString: process.env.DATABASE_URL,
+});
+
+db.connect();
+
+
+// Test database connection
+db.on("error", (err) => {
+  console.error("Unexpected error on idle client", err);
+});
+
+// ==================== ROUTES ====================
+
+// GET all notes
+app.get("/api/notes", async (req, res) => {
+  try {
+    const result = await db.query("SELECT * FROM notes ORDER BY created_at DESC");
+    res.json(result.rows);
+  } catch (error) {
+    console.error("Error fetching notes:", error);
+    res.status(500).json({ error: "Failed to fetch notes" });
+  }
+});
+
+// POST a new note
+app.post("/api/notes", async (req, res) => {
+  try {
+    const { title, content } = req.body;
+
+    if (!title || !content) {
+      return res.status(400).json({ error: "Title and content are required" });
+    }
+
+    const result = await db.query(
+      "INSERT INTO notes (title, content) VALUES ($1, $2) RETURNING *",
+      [title, content]
+    );
+
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error("Error creating note:", error);
+    res.status(500).json({ error: "Failed to create note" });
+  }
+});
+
+// DELETE a note
+app.delete("/api/notes/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await db.query(
+      "DELETE FROM notes WHERE id = $1 RETURNING *",
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Note not found" });
+    }
+
+    res.json({ message: "Note deleted successfully", note: result.rows[0] });
+  } catch (error) {
+    console.error("Error deleting note:", error);
+    res.status(500).json({ error: "Failed to delete note" });
+  }
+});
+
+// UPDATE a note
+app.put("/api/notes/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { title, content } = req.body;
+
+    const result = await db.query(
+      "UPDATE notes SET title = $1, content = $2 WHERE id = $3 RETURNING *",
+      [title, content, id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: "Note not found" });
+    }
+
+    res.json(result.rows[0]);
+  } catch (error) {
+    console.error("Error updating note:", error);
+    res.status(500).json({ error: "Failed to update note" });
+  }
+});
+
+// Health check endpoint
+app.get("/api/health", (req, res) => {
+  res.json({ message: "Backend is running!" });
+});
+
+// Start server
+app.listen(port, () => {
+  console.log(`🚀 Backend server running on http://localhost:${port}`);
+  console.log(`📝 Notes API available at http://localhost:${port}/api/notes`);
+});
