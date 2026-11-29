@@ -5,11 +5,7 @@ import Note from "./Note";
 import CreateArea from "./CreateArea";
 import axios from "axios";
 
-if (import.meta.env.PROD && !import.meta.env.VITE_API_URL) {
-  throw new Error("VITE_API_URL must be set when building for production.");
-}
-
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api/notes";
+const API_URL = "/api/notes";
 
 function App() {
   const [notes, setNotes] = useState([]);
