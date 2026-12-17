@@ -8,11 +8,11 @@ const port = process.env.PORT || 3000;
 app.use(cors());
 app.use(express.json());
 
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+// A pool replaces dead connections automatically, so a database restart doesn't break the app.
+const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 db.on("error", (err) => {
   console.error("Unexpected database error", err);
 });
-await db.connect();
 
 await db.query(`
   CREATE TABLE IF NOT EXISTS notes (
