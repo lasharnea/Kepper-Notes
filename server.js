@@ -9,10 +9,26 @@ app.use(cors());
 app.use(express.json());
 
 // A pool replaces dead connections automatically, so a database restart doesn't break the app.
-const db = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const db = new pg.Pool({
+  connectionString: process.env.DATABASE_URL,
+  keepAlive: true,
+  connectionTimeoutMillis: 10000,
+});
 db.on("error", (err) => {
   console.error("Unexpected database error", err);
 });
+
+// Retry at startup in case the database is still booting.
+for (let attempt = 1; ; attempt++) {
+  try {
+    await db.query("SELECT 1");
+    break;
+  } catch (err) {
+    if (attempt >= 10) throw err;
+    console.error(`Database not ready (attempt ${attempt}), retrying...`, err.message);
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+}
 
 await db.query(`
   CREATE TABLE IF NOT EXISTS notes (
@@ -100,8 +116,13 @@ app.put("/api/notes/:id", async (req, res) => {
 });
 
 // Health check endpoint
-app.get("/api/health", (req, res) => {
-  res.json({ message: "Backend is running!" });
+app.get("/api/health", async (req, res) => {
+  try {
+    await db.query("SELECT 1");
+    res.json({ message: "Backend is running!" });
+  } catch (error) {
+    res.status(503).json({ error: "Database unavailable" });
+  }
 });
 
 app.use(express.static("dist"));
